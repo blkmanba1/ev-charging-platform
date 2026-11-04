@@ -176,3 +176,33 @@ datasets:
   #   column_map:
   #     timestamp: "datetime"
   #     power_kw: "power"
+
+  # ---------------------------------------------------------------------------
+  # Caltech ACN-Data — "Adaptive Charging Network" session records.
+  # https://ev.caltech.edu/dataset  |  cite Lee, Li and Low, e-Energy '19.
+  #
+  # REGISTERED BUT NOT ENABLED. The API needs a free token (register at
+  # https://ev.caltech.edu/register, read it at https://ev.caltech.edu/login);
+  # fetch with `python scripts/fetch_acn.py --site caltech` and the CSV lands in
+  # data/raw/acn-caltech/. Kept as the third site for a transfer check, not as a
+  # replacement for the two municipal releases: three sites against 50 and 47
+  # stations, and the forecasting contract was validated on the municipal pair.
+  #
+  # Per session it is richer than either municipal export: `doneChargingTime`
+  # gives measured idle time and `chargingCurrent` the within-session curve.
+  # ---------------------------------------------------------------------------
+  us-acn-caltech:
+    kind: sessions
+    timezone: America/Los_Angeles
+    description: >-
+      Caltech ACN-Data, site "caltech" — 54 EVSEs in one campus garage, session
+      level, metered energy, per-user identifiers, measured current trace
+    licence: "Site terms; registration required for the API (BSD-3 client)"
+    url: https://ev.caltech.edu/dataset
+    path: acn-caltech/sessions-caltech.csv
+    column_map:
+      start: connectionTime
+      end: disconnectTime
+      energy_kwh: kWhDelivered
+      ev_id: userID
+      station_id: stationID
