@@ -199,10 +199,26 @@ datasets:
       level, metered energy, per-user identifiers, measured current trace
     licence: "Site terms; registration required for the API (BSD-3 client)"
     url: https://ev.caltech.edu/dataset
-    path: acn-caltech/sessions-caltech.csv
+    path: acn-caltech/sessions-caltech-pipeline.csv
     column_map:
-      start: connectionTime
-      end: disconnectTime
-      energy_kwh: kWhDelivered
-      ev_id: userID
-      station_id: stationID
+      start: start
+      end: end
+      energy_kwh: energy_kwh
+      ev_id: ev_id
+      station_id: station_id
+
+  us-acn-jpl:
+    kind: sessions
+    timezone: America/Los_Angeles
+    description: >-
+      Caltech ACN-Data, site "jpl" — 50 EVSEs at NASA JPL, employees only, session level with
+      metered energy and per-user identifiers; a workplace schedule
+    licence: "Site terms; registration required for the API (BSD-3 client)"
+    url: https://ev.caltech.edu/dataset
+    path: acn-jpl/sessions-jpl-pipeline.csv
+    column_map:
+      start: start
+      end: end
+      energy_kwh: energy_kwh
+      ev_id: ev_id
+      station_id: station_id

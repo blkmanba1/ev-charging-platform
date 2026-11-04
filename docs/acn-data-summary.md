@@ -66,7 +66,10 @@ than averaging away.
 
 ## What to do with it
 
-The transfer test the project actually needs is the forecast comparison: register `us-acn-caltech` in
+The transfer test has since been run: see `docs/acn-transfer.md`. Short version — the unchanged
+pipeline beats persistence by 30 % at JPL and loses by 39 % at Caltech, which turns the "method, not
+tuning" claim into a bounded one: the gain holds on well-utilised workplace fleets and disappears on a
+sparse campus garage.The transfer test the project actually needs is the forecast comparison: register `us-acn-caltech` in
 `config/datasets.yaml` (done), point the adapter at the CSV, and run the unchanged pipeline. That is a
 transfer across a *different kind* of site — campus versus municipal — which is a stronger claim than
 the Palo Alto repeat. It is queued behind the December work on the interface freeze.

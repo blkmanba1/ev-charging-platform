@@ -17,7 +17,7 @@ import pandas as pd
 
 ROOT = Path(r"D:\AAA_my_study\AAA_dsh_workspace\项目\ev-charging-platform")
 RAW = ROOT / "data" / "raw"
-OUT = ROOT / "data" / "interim" / "acn-summary.json"
+OUT = ROOT / "data" / "interim"
 
 
 def load(site: str) -> pd.DataFrame:
@@ -61,7 +61,11 @@ def hourly_profile(df: pd.DataFrame) -> pd.Series:
 
 
 def main() -> int:
-    site = "caltech"
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--site", default="caltech", choices=["caltech", "jpl", "office001"])
+    args = ap.parse_args()
+    site = args.site
     df, local = load(site)
     profile = hourly_profile(df)
     arrivals = df["connectionTime"].dt.hour.value_counts().sort_index()
@@ -98,7 +102,7 @@ def main() -> int:
         "top10pct_session_share": round(float(top.sum() / per_user.sum()), 3) if len(per_user) else None,
         "single_session_user_share": round(float((per_user == 1).mean()), 3) if len(per_user) else None,
     }
-    OUT.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    (OUT / f"acn-summary-{site}.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     for k, v in summary.items():
         print(f"{k:32s} {v}")
     return 0
