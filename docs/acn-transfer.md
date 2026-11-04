@@ -13,7 +13,7 @@ python scripts/fetch_acn.py --site jpl     --split-months --from-year 2019 --to-
 python scripts/acn_prepare.py --site caltech
 python scripts/acn_prepare.py --site jpl
 python scripts/run_sp1.py --dataset us-acn-caltech --horizon 24 --forecast-days 14 \
-       --models naive_daily,naive_weekly,ridge,gradient_boosting
+       --train-window-days 180 --models naive_daily,naive_weekly,ridge,gradient_boosting
 ```
 
 ## Results, out of sample
@@ -25,16 +25,16 @@ Palo Alto validation run.
 | --- | --- | --- | --- | --- |
 | naive, same hour yesterday | 0.360 | 0.670 | 0.944 | **0.724** |
 | naive, same hour last week | 0.389 | 0.685 | 0.841 | 1.388 |
-| ridge regression | 0.322 | 0.551 | 0.866 | 1.224 |
-| gradient boosting | **0.292** | **0.549** | **0.664** | 1.007 |
+| ridge regression | 0.322 | 0.551 | 0.886 | 1.214 |
+| gradient boosting | **0.292** | **0.549** | **0.630** | 0.991 |
 
 Relative gain of gradient boosting over the daily persistence baseline: Boulder −19 %, Palo Alto
-−18 %, **JPL −30 %**, **Caltech +39 %** (it loses).
+−18 %, **JPL −33 %**, **Caltech +37 %** (it loses).
 
 ## What the failure is, and what it is not
 
-At Caltech the learned models are all worse than persistence, and the best model in the table is the
-naive daily baseline. That is not a pipeline defect and not a mapping error — two things were checked
+At Caltech the learned models are all worse than persistence (0.991 against 0.724, and ridge 1.214),
+and the best model in the table is the naive daily baseline. That is not a pipeline defect and not a mapping error — two things were checked
 before accepting it:
 
 - **The series itself is sane.** 10,610 sessions over 2019 give a gap-free hourly series with a mean
@@ -42,8 +42,11 @@ before accepting it:
   is missing.
 - **A first attempt mapped the wrong window and was discarded.** Mapping `end` to the disconnect time
   spread each session's energy over the full 5.8-hour occupancy; using `doneChargingTime` instead —
-  the actual charging window, the quantity the municipal exports call *charging time* — changed the
-  WAPE but not the conclusion (1.045 → 1.007 against a 0.724 baseline).
+  the actual charging window, the quantity the municipal exports call *charging time* — moved the
+  WAPE to 0.991 against a 0.724 baseline, but did not change the conclusion.
+- **The training window is capped at 180 days**, the same as the Palo Alto validation run. Without the
+  cap the pipeline trains on the whole history and the numbers move by a few hundredths; comparing a
+  capped run with an uncapped one is not a comparison.
 
 The mechanism is utilisation. Caltech runs 54 EVSEs and 10,610 sessions a year, about 29 sessions a
 day, spread over a campus garage where the median car stays plugged in for 5.8 hours and draws for 2.
@@ -54,7 +57,7 @@ every hour by its demand.
 
 JPL is the counter-example that keeps the failure from being a story about ACN-Data. It has 52 EVSEs
 and 17,411 sessions, a 3.7-hour median occupancy and 253.7 MWh, an employees-only schedule very close
-to Boulder's municipal workplace fleet — and there the unchanged pipeline beats its baseline by 30 %,
+to Boulder's municipal workplace fleet — and there the unchanged pipeline beats its baseline by 33 %,
 more than either municipal site.
 
 ## What this means for the claim in the report
