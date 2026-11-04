@@ -1,0 +1,252 @@
+% ============================================================================
+%  November deliverable — exploratory analysis of charging patterns and user behaviour
+%  Build:  xelatex -> xelatex   (no bibliography; figures and numbers are generated)
+% ============================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[UTF8]{ctex}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setsansfont{Arial}
+\setmonofont{Consolas}
+
+\usepackage[a4paper,top=2.2cm,bottom=2.2cm,left=2.3cm,right=2.3cm]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\usepackage{parskip}
+\setlength{\parskip}{4pt plus 1pt}
+\setlength{\parindent}{0pt}
+\usepackage[htt]{hyphenat}
+\setlength{\emergencystretch}{2.5em}
+
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlist[itemize]{leftmargin=1.4em,topsep=2pt,itemsep=2pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\itshape Charging patterns and user behaviour}
+\fancyhead[R]{\small\itshape Sub-project 1 \,|\, November 2026}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\code}[1]{\texttt{\small #1}}
+
+\input{tables/keynumbers.tex}
+\input{tables/extra.tex}
+
+\begin{document}
+
+\begin{center}
+  {\large\bfseries Charging Patterns and User Behaviour}\\[3pt]
+  {\normalsize Exploratory analysis of the two official session datasets}\\[3pt]
+  {\small Sub-project 1 \,|\, Yuxuan Xu (2959485) \,|\, November 2026 deliverable}
+\end{center}
+
+\vspace{-4pt}
+
+\section{Scope, data and what was measured}
+
+This is the exploratory pass over the session records, before any modelling. It asks three
+questions the scheduler and the dashboard both depend on: \emph{when} charging happens, \emph{how
+long} a vehicle occupies a port, and \emph{who} comes back. Everything below is measured on the raw
+session exports; no derived series from the forecasting pipeline is reused except the hourly demand
+profile, which is rebuilt here from the sessions so that the numbers stay consistent with the
+Phase-1 report.
+
+\begin{table}[H]
+\centering
+\caption{Datasets and what the fields allow. Both are ChargePoint exports, so both carry a total
+(occupancy) duration and a separate charging duration.}
+\label{tab:data}
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}p{3.1cm}rr@{}}
+\toprule
+ & Boulder, CO & Palo Alto, CA \\
+\midrule
+Sessions in the file & \BSessionsRaw & \PSessionsRaw \\
+Sessions used here & \BSessionsUsed & \PSessionsUsed \\
+Stations & \BStations & \StationsPa \\
+Energy & \BEnergyGwh\,GWh & \PEnergyGwh\,GWh \\
+Span & 2018-01 -- 2023-11 & 2011-07 -- 2020-12 \\
+Licence & CC0 1.0 & PDDL \\
+\addlinespace
+Occupancy duration & yes & yes \\
+Charging duration & yes & yes \\
+Metered energy & yes & yes \\
+User identifier & \textbf{no} & \textbf{yes} (\PUserCoveragePct\,\% of rows) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+One substitution has to be stated plainly, because the task sheet names Caltech ACN-Data as an example source. ACN-Data is released under a data-use agreement that has to be requested and signed, and it covers a single campus network; the two municipal releases used here are downloadable without registration, carry a public-domain dedication, and cover 50 and 47 stations over six and nine years. The supervisor accepted either region and either source, so the municipal pair was kept, and the forecasting contract was written for it. ACN-Data remains a sensible third site if a comparison is wanted later, but it is not a prerequisite for this analysis.
+
+Rows are dropped only where a start time or an energy value is missing, which is why Boulder enters
+with slightly fewer sessions than the file contains. All hours below are \emph{local wall-clock}
+hours: the question is when people plug in where the charger is, not in UTC.
+
+\section{When charging happens}
+
+
+Two different clocks have to be kept apart, and confusing them is the most common error in this kind
+of analysis. The \emph{arrival} clock is behavioural: it says when drivers plug in, and it is what a
+tariff or a booking system would act on. The \emph{load} clock is physical: it says when energy is
+actually drawn, which is what the network sees. They are not the same, because a session that starts
+at 12:00 keeps drawing until it finishes.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/eda-arrivals-departures.png}
+\caption{Plug-in and plug-out events by hour of day. Arrivals peak at \BArrivalsPeak{} in Boulder and
+\PArrivalsPeak{} in Palo Alto, and fall to almost nothing between \BArrivalsTrough{} and 05:00.
+Departures follow roughly two hours later, which is the median occupancy.}
+\label{fig:arrivals}
+\end{figure}
+
+Rebuilding the load clock from the sessions gives the shape the Phase-1 report already uses: demand
+peaks at \BPeakHour{} in Boulder, carrying \BPeakSharePct\,\% of daily energy, and bottoms out at
+\BTroughHour{} with a peak-to-trough ratio of \BPeakTroughRatio$\times$. Palo Alto repeats the shape
+one hour later, at \PeakHourPa{}, with \PeakSharePctPa\,\% of daily energy and
+\PeakTroughRatioPa$\times$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/eda-heatmap-boulder.png}
+\caption{Boulder: sessions started, by weekday and hour. The working-week structure is explicit ---
+Monday to Friday run from about 07:00 to 18:00, Saturday is a shallower version of the same block,
+and Sunday is nearly empty before midday.}
+\label{fig:heatmap}
+\end{figure}
+
+The weekday structure is the strongest single pattern in the data. Weekends carry
+\BWeekendSessionPct\,\% of sessions but \BWeekendEnergyPct\,\% of energy, so a weekend session is on
+average slightly smaller than a weekday one (\BWeekendEnergyMean{} against \BWeekdayEnergyMean\,kWh).
+That asymmetry matters for the scheduler: a weekend tariff or a weekend-only constraint is not where
+the money is.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/eda-monthly.png}
+\caption{Sessions and energy by month. Boulder grows through 2018--2019 and then flattens; Palo Alto
+covers 9.4 years and shows the 2020 dip, which is one reason its absolute error is not comparable
+with Boulder's.}
+\label{fig:monthly}
+\end{figure}
+
+Seasonality is mild in both cities once the trend is removed: no summer or winter peak large enough
+to justify a seasonal model at this sample size. The one visible break is 2020 in Palo Alto, which is
+a pandemic effect rather than a seasonal one.
+
+\section{How long a port is occupied}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/eda-dwell-vs-charging.png}
+\caption{Cumulative distributions of occupancy (plugged in) and charging time, both sites. The gap
+between the two curves is the idle time: the vehicle holds the port after the battery has stopped
+drawing power.}
+\label{fig:dwell}
+\end{figure}
+
+The median session occupies a port for \BDwellMedian{} minutes in Boulder and \DwellMedianPa{}
+minutes in Palo Alto, of which \BChargeMedian{} and \ChargeMedianPa{} minutes are metered charging.
+The idle share of occupied time is therefore \BIdleSharePct\,\% in Boulder and \IdleSharePctPa\,\%
+in Palo Alto, and \BIdleHourPct\,\% of sessions leave the vehicle plugged in for more than an hour
+after charging has finished.
+
+This is the single most useful number in this report for the rest of the project. Idle time is
+\emph{free flexibility}: a port that is occupied but not drawing power can be scheduled into without
+displacing anyone. The scheduler's headroom is therefore not "how many ports are free" but "how much
+of the occupied time is not charging", and on these two datasets that is a fifth to nearly half of
+it. The caveat is that the charging curve is not observed: the data give one metered total per
+session, so a session is modelled as drawing at a constant rate over its charging window. That
+assumption is stated in the forecasting pipeline's metadata and it is inherited here.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/eda-concurrency.png}
+\caption{Mean number of ports simultaneously occupied, by hour of day. Boulder saturates its 50 ports
+around midday; Palo Alto's 47 ports are never all busy at once, which is why its congested hours are
+narrower.}
+\label{fig:conc}
+\end{figure}
+
+\section{Who comes back}
+
+Palo Alto is the only one of the two releases with a user identifier, and it covers
+\PUserCoveragePct\,\% of rows, so the user-level analysis runs there only.
+
+\begin{table}[H]
+\centering
+\caption{User behaviour, Palo Alto (identified sessions only).}
+\label{tab:users}
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Distinct user IDs & \PUsers \\
+Sessions per user, median & \PSessionsPerUserMedian \\
+Sessions per user, 90th percentile & \PSessionsPerUserPninety \\
+Sessions per user, maximum & \PSessionsPerUserMax \\
+Users with exactly one session & \PSingleSessionPct\,\% \\
+Share of all sessions from the top 10\,\% of users & \PTopTenSharePct\,\% \\
+Energy per user, median & \PEnergyPerUserMedian\,kWh \\
+Median occupancy, top-decile users & \PDwellTopUsers\,min \\
+Median occupancy, all users & \PDwellAllUsers\,min \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/eda-users.png}
+\caption{Palo Alto: how many sessions each user ID contributes, on a log count axis. The
+distribution is heavy-tailed: many one-off visitors and a small group of habitual users.}
+\label{fig:users}
+\end{figure}
+
+The distribution is heavy-tailed in a way that matters for two decisions. First, \PSingleSessionPct\,\%
+of identified users appear exactly once, so a per-vehicle model would have no history for nearly half
+the population --- which is why this project forecasts the aggregate, not individual vehicles, and the
+contract says so. Second, \PTopTenSharePct\,\% of sessions come from the top decile of users, and
+those users occupy ports slightly longer than average (\PDwellTopUsers{} against
+\PDwellAllUsers{} minutes). A dashboard that treats every user as interchangeable will under-serve the
+group that actually fills the ports.
+
+\section{What this changes for the platform}
+
+\begin{enumerate}[label=\arabic*.,leftmargin=1.7em,itemsep=3pt]
+  \item \textbf{The scheduler's flexibility is idle time, not spare ports.} Between
+        \BIdleSharePct\,\% and \IdleSharePctPa\,\% of occupied port-time is not charging. A schedule
+        that only counts free ports will under-use the asset; one that can shift a session inside its
+        idle window does not need a free port at all.
+  \item \textbf{The relevant peak is the load clock, not the arrival clock.} Arrivals peak at
+        \BArrivalsPeak{} but load peaks at \BPeakHour{}. A tariff keyed to arrival time would aim at
+        the wrong hour, which is the mistake the Phase-3 scenario set has to avoid.
+  \item \textbf{Weekends are not where the value is.} They carry \BWeekendSessionPct\,\% of sessions
+        and \BWeekendEnergyPct\,\% of energy, both below their share of the calendar.
+  \item \textbf{Aggregate forecasting is the right contract.} With \PSingleSessionPct\,\% of users
+        appearing once, a per-vehicle model has no history for them; the aggregate series is the only
+        target that every consumer can use.
+  \item \textbf{Data quality: Boulder has no user identifier at all.} Any per-user claim in the
+        dissertation has to come from Palo Alto alone, and has to say so.
+\end{enumerate}
+
+\section{Limitations}
+
+The records do not observe the power curve inside a session, so idle time and charging time are
+distinguishable but the shape between them is not. Boulder's file carries no user identifier, so
+user behaviour is measured on the second city only. Palo Alto's window includes 2020, so its monthly
+series mixes a pandemic effect with any real trend. Finally, the two sites are public, daytime-peaking
+fleets: nothing here should be transferred to a residential charging dataset without checking that
+the evening peak exists there, because on these two it does not.
+
+\end{document}
