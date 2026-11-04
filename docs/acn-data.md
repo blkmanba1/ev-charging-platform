@@ -21,6 +21,20 @@ needs a free account, after which the token is used **as the API username with a
 There is no data-use agreement to sign and no institutional approval step — earlier notes in this
 repository said otherwise and were wrong.
 
+## Verified against the live API (2026-11-04)
+
+| Check | Result |
+| --- | --- |
+| Token accepted | yes, HTTP 200 with `Authorization: Bearer <token>` |
+| Caltech session count | **31,424** (`x-total-count` header) |
+| Response shape | `{"_items": [...], "_links": {...}, "_meta": {...}}` |
+| Records per request | 25 by default; **`max_results=100` works and is the cap** (`per_page`/`limit` are ignored) |
+| Fields per record | `sessionID, siteID, stationID, spaceID, clusterID, userID, connectionTime, disconnectTime, doneChargingTime, kWhDelivered, timezone, userInputs` |
+
+So the whole Caltech site is 315 requests at 100 per page. `scripts/fetch_acn.py` does exactly that,
+sleeping 0.4&nbsp;s between pages, and writes the raw JSON, a flat CSV and a metadata sidecar with
+SHA-256 for both.
+
 ## The three sites
 
 | Site | id | Size | Character |

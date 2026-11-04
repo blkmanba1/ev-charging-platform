@@ -35,6 +35,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+import pandas as pd
+
 ROOT = Path(__file__).resolve().parents[3]
 RAW = ROOT / "data" / "raw"
 API = "https://ev.caltech.edu/api/v1/sessions/"
@@ -45,13 +47,27 @@ COLUMNS = [
 ]
 
 
-def build_url(site: str, page: int, start: str | None, end: str | None) -> str:
-    args = {"page": page}
+def rfc1123(value: str) -> str:
+    """The API's `where` clause wants 'Tue, 1 Jan 2019 00:00:00 GMT', not ISO."""
+    from datetime import datetime, timezone
+    text = value.strip()
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+        try:
+            dt = datetime.strptime(text, fmt).replace(tzinfo=timezone.utc)
+            return dt.strftime("%a, %d %b %Y %H:%M:%S GMT")
+        except ValueError:
+            continue
+    return text
+
+
+def build_url(site: str, page: int, start: str | None, end: str | None,
+              max_results: int = 100) -> str:
+    args = {"page": page, "max_results": max_results}
     conds = []
     if start:
-        conds.append(f'connectionTime>="{start}"')
+        conds.append(f'connectionTime>="{rfc1123(start)}"')
     if end:
-        conds.append(f'connectionTime<="{end}"')
+        conds.append(f'connectionTime<="{rfc1123(end)}"')
     if conds:
         args["where"] = " and ".join(conds)
     return API + urllib.parse.quote(site) + "?" + urllib.parse.urlencode(args, quote_via=urllib.parse.quote)
@@ -105,6 +121,12 @@ def main() -> int:
     ap.add_argument("--start", default=None, help="ISO date/time lower bound on connectionTime")
     ap.add_argument("--end", default=None, help="ISO date/time upper bound on connectionTime")
     ap.add_argument("--max-pages", type=int, default=0, help="0 means until the API is exhausted")
+    ap.add_argument("--per-page", type=int, default=100,
+                    help="records per request; the API caps this at 100")
+    ap.add_argument("--split-months", action="store_true",
+                    help="page each calendar month separately; deep offsets are expensive")
+    ap.add_argument("--from-year", type=int, default=2019)
+    ap.add_argument("--to-year", type=int, default=2019)
     args = ap.parse_args()
 
     if not args.token:
@@ -116,24 +138,50 @@ def main() -> int:
     out_dir = RAW / f"acn-{args.site}"
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    windows: list[tuple[str | None, str | None]]
+    if args.split_months:
+        windows = []
+        for year in range(args.from_year, args.to_year + 1):
+            for month in range(1, 13):
+                first = f"{year}-{month:02d}-01"
+                last_day = (pd.Timestamp(first) + pd.offsets.MonthEnd(0)).date()
+                windows.append((f"{first} 00:00:00", f"{last_day} 23:59:59"))
+    else:
+        windows = [(args.start, args.end)]
+
     rows: list[dict] = []
+    for w_start, w_end in windows:
+        got = _pull(args, w_start, w_end)
+        if got:
+            print(f"{w_start[:7]}: +{len(got)} sessions (total {len(rows) + len(got)})", flush=True)
+        rows.extend(got)
+
+    total = len(rows)
+    _write(args, rows, total)
+    return 0
+
+
+def _pull(args, w_start, w_end):
+    out: list[dict] = []
     page = 1
     total = -1
     while True:
-        url = build_url(args.site, page, args.start, args.end)
+        url = build_url(args.site, page, w_start, w_end, args.per_page)
         items, total = fetch_page(url, args.token)
         if not items:
             break
-        rows.extend(items)
-        print(f"page {page}: +{len(items)} sessions (total so far {len(rows)}"
-              + (f" of {total}" if total >= 0 else "") + ")")
+        out.extend(items)
         if args.max_pages and page >= args.max_pages:
             break
-        if total >= 0 and len(rows) >= total:
+        if total >= 0 and len(out) >= total:
             break
         page += 1
-        time.sleep(0.4)          # be polite: the API is shared
+        time.sleep(0.3)          # be polite: the API is shared
+    return out
 
+
+def _write(args, rows, total):
+    out_dir = RAW / f"acn-{args.site}"
     json_path = out_dir / f"sessions-{args.site}.json"
     csv_path = out_dir / f"sessions-{args.site}.csv"
     meta_path = out_dir / f"sessions-{args.site}.meta.json"
