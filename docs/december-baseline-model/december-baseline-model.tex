@@ -1,6 +1,6 @@
 % ============================================================================
-%  December deliverable — baseline forecasting model (random forest)
-%  Build:  xelatex -> xelatex
+%  December deliverable — baseline forecasting models for hourly charging demand
+%  Build:  xelatex -> xelatex  (second pass for cross-references)
 % ============================================================================
 \documentclass[11pt,a4paper]{article}
 
@@ -32,7 +32,7 @@
 
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\small\itshape Baseline forecasting model}
+\fancyhead[L]{\small\itshape Baseline forecasting models}
 \fancyhead[R]{\small\itshape Sub-project 1 \,|\, December 2026}
 \fancyfoot[C]{\small\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
@@ -42,178 +42,205 @@
 \begin{document}
 
 \begin{center}
-  {\large\bfseries A Baseline Forecasting Model for Hourly Charging Demand}\\[3pt]
-  {\normalsize Random forest, evaluated on the same rolling-origin protocol as the Phase-1 report}\\[3pt]
+  {\large\bfseries Baseline Models for Hourly Charging Demand}\\[3pt]
+  {\normalsize Which model earns the role, and what the choice commits the project to}\\[3pt]
   {\small Sub-project 1 \,|\, Yuxuan Xu (2959485) \,|\, December 2026 deliverable}
 \end{center}
 
 \vspace{-4pt}
 
-\section{Scope}
+\section{Scope and the decision being made}
 
 The December row of the task sheet reads ``Baseline forecasting model (e.g. Random Forest)''. The
-pipeline already scores a random forest among seven candidates, but only as one row of a comparison
-table. This note makes it a deliverable in its own right: the forest is trained under the same
-rolling-origin protocol as the Phase-1 study, evaluated against the two persistence baselines, and
-handed over together with a sample output file so that the scheduling and dashboard sub-projects can
-work against the format without running any code.
+parenthetical is an example, not a specification, so the deliverable is the choice of a baseline and
+the argument for it, with the numbers that make the argument checkable.
 
-The question this note answers is narrow. A learned baseline is useful only if it beats persistence
-on out-of-sample data, and its value has to be stated relative to the models already in the
-pipeline. It is not a claim that the forest is the best model available.
+A baseline in this project has a specific job. It is the reference that every later model must beat
+on the same rolling-origin protocol, and it is the model the dissertation will describe in one
+paragraph when it explains what ``beating the baseline'' means. That job imposes requirements beyond
+accuracy, and the next section turns them into criteria.
+
+\section{Criteria, candidates, and the choice}
+
+\begin{table}[H]
+\centering
+\caption{Criteria for the baseline role, and how the three learned candidates meet them. Accuracy
+figures are out of sample on Boulder: 25 origins, 600 hours, protocol in
+Table~\ref{tab:protocol}.}
+\label{tab:criteria}
+\small
+\renewcommand{\arraystretch}{1.2}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}p{4.3cm}p{3.5cm}p{3.5cm}p{3.5cm}@{}}
+\toprule
+ & Ridge regression & Random forest & Gradient boosting \\
+\midrule
+WAPE & 0.3217 & 0.3197 & 0.2920 \\
+Reportable in one sentence & coefficients on 16 named features & 200 trees, no closed form & 300 boosting rounds \\
+Reproducible without a seed & yes, closed-form solution & no, bootstrap sampling & no, subsampling and binning \\
+Hyper-parameters to justify & one ($\alpha = 1$) & trees, leaf size, features per split & rounds, learning rate \\
+Strictly beats persistence & yes, by 10.7\,\% & yes, by 11.3\,\% & yes, by 18.9\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The choice is \textbf{ridge regression on the pipeline's full feature set}. Three reasons carry it.
+
+The first is that the accuracy gap to a random forest is 0.6\,\%, while the interpretability gap is
+large: a linear model can be stated as one equation with named coefficients, and a reader can check
+what the baseline assumes about the hour of day and about yesterday's level. A baseline that cannot
+be stated in the thesis is a baseline that has to be taken on trust.
+
+The second is reproducibility. Ridge with a fixed $\alpha$ is solved in closed form, so a re-run
+returns the same numbers to the last digit. Both tree ensembles draw random subsets during fitting,
+so their reported error moves with the seed and with the training window; this project has already
+paid for that once, when a training-window change shifted every learned model while the persistence
+baselines stayed identical.
+
+The third is the comparison itself. A baseline with three tunable hyper-parameters invites the
+criticism that the candidate models were tuned harder or softer than the baseline. A baseline with
+one hyper-parameter, fixed before the comparison, leaves the comparison about the model class rather
+than about the search effort.
+
+The random forest is retained in the results as a reference row, not as the baseline. It is useful
+precisely because it is the model class a reader would otherwise expect, and its 0.6\,\% advantage
+over ridge is small enough to be worth stating.
 
 \section{Data and protocol}
 
 \begin{table}[H]
 \centering
-\caption{Evaluation protocol. Both the baselines and the forest are scored inside one backtest, so
-the comparison does not depend on numbers remembered from an earlier run.}
+\caption{Evaluation protocol. Baselines, ridge and the reference models are all scored inside one
+backtest, so no number in this note is remembered from an earlier run.}
 \label{tab:protocol}
 \small
 \renewcommand{\arraystretch}{1.15}
-\begin{tabular}{@{}p{5.4cm}p{9.6cm}@{}}
+\begin{tabular}{@{}p{5.2cm}p{9.8cm}@{}}
 \toprule
 Site & City of Boulder, Colorado: 148{,}136 sessions, 50 Level-2 ports, January 2018 to
-December 2023, 1.253\,GWh, licence CC0 1.0 \\
+December 2023, 1.253\,GWh, CC0 1.0 \\
 Resolution and target & hourly energy demand, kWh per hour, gap-free, stored in UTC \\
-Horizon & 24 hours ahead, one model for all horizons \\
-Forecast origins & 25 daily origins anchored at local midnight \\
+Horizon & 24 hours ahead; one model covers every horizon, the horizon is a feature \\
+Forecast origins & 25 daily origins anchored at local midnight, retrained at every origin \\
 Out-of-sample intervals & 600 hours, 2023-11-06 to 2023-12-01 \\
-Training window & 180 days per origin, retrained at every origin \\
-Evaluation window & targets strictly after each origin; the 30-day output window is not used for fitting \\
+Training window & 180 days per origin \\
+Features & calendar values of the \emph{target} hour, lags anchored at the \emph{origin}, rolling means,
+and the horizon \\
+Interval & $\hat{y} \pm 1.645\,\sigma_h$ with $\sigma_h$ the residual standard deviation at that
+horizon, clipped at zero \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The hourly demand series is built from the session records by spreading each session's metered energy
-over the hours it overlaps. Three naive baselines are scored alongside the learned models: the value
-of the same hour one day earlier, the same hour one week earlier, and an hour-of-week profile fitted to
-the history available at that origin.
-
-\section{Model specification}
-
-\begin{table}[H]
-\centering
-\caption{Random forest as configured for this deliverable.}
-\label{tab:model}
-\small
-\renewcommand{\arraystretch}{1.15}
-\begin{tabular}{@{}p{5.4cm}p{9.6cm}@{}}
-\toprule
-Estimator & \code{RandomForestRegressor}, scikit-learn \\
-Trees & 200, fully grown \\
-Leaf size & minimum 2 samples per leaf \\
-Random seed & 42, so a re-run reproduces the numbers \\
-Features & eight calendar values of the \emph{target} hour (hour, weekday, weekend flag, month, and
-sine/cosine encodings of hour and weekday); six lags anchored at the \emph{origin} (1, 2, 3, 24, 48 and
-168 hours); two rolling means (24 and 168 hours); the horizon itself \\
-Target & \code{demand\_kwh} of the target hour \\
-Interval & $\hat{y} \pm 1.645\,\sigma_h$, with $\sigma_h$ the residual standard deviation at that
-horizon in the backtest, clipped at zero \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-Calendar values describe the hour being predicted while lags are anchored at the origin, so no
-information from the target hour can enter the model. A regression test recomputes every lag from the
-raw series and fails if any feature can see its own target.
+Calendar features describe the hour being predicted; lags are taken at the origin, so no information
+from the target hour can enter the model. A regression test recomputes every lag from the raw series
+and fails if a feature can see its own target.
 
 \section{Results}
 
 \begin{table}[H]
 \centering
-\caption{Out-of-sample accuracy, 25 origins and 600 hours. The random forest is the December model;
-the last two rows are the models already in the pipeline, repeated here for scale.}
+\caption{Out-of-sample accuracy on 600 hours. The ridge baseline is the December model; the last
+three rows are reference points for scale, from the same run family and the same protocol.}
 \label{tab:results}
 \small
 \renewcommand{\arraystretch}{1.15}
-\begin{tabular}{@{}lrr@{}}
+\begin{tabular}{@{}lrrr@{}}
 \toprule
-Model & WAPE & change against the daily baseline \\
+Model & WAPE & MAE (kWh/h) & $R^2$ \\
 \midrule
-naive, same hour yesterday & 0.3602 & --- \\
-naive, same hour last week & 0.3891 & $+8\%$ \\
-\textbf{random forest} & \textbf{0.3197} & $\mathbf{-11.3\%}$ \\
+naive, same hour yesterday & 0.3602 & 10.33 & 0.644 \\
+naive, same hour last week & 0.3891 & 11.16 & 0.565 \\
+\textbf{ridge (baseline)} & \textbf{0.3217} & \textbf{9.23} & \textbf{0.727} \\
 \addlinespace
-gradient boosting (Phase-1 production model) & 0.2920 & $-18.9\%$ \\
-XGBoost & 0.2999 & $-16.8\%$ \\
+random forest (reference) & 0.3197 & 9.17 & 0.714 \\
+XGBoost (reference) & 0.2999 & 8.60 & 0.747 \\
+gradient boosting (production) & 0.2920 & 8.37 & 0.763 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{table}[H]
 \centering
-\caption{Random forest in detail, same 600 out-of-sample hours.}
+\caption{Ridge baseline in detail, same 600 hours.}
 \label{tab:detail}
 \small
 \renewcommand{\arraystretch}{1.15}
 \begin{tabular}{@{}lr@{}}
 \toprule
-WAPE & 0.3197 \\
-MAE & 9.17\,kWh per hour \\
-RMSE & 12.53\,kWh per hour \\
-$R^2$ & 0.714 \\
-sMAPE & 0.544 \\
-Mean demand in the window & 28.68\,kWh per hour \\
-90\,\% interval, measured coverage & 90.7\,\% \\
-90\,\% interval, mean width & 36.1\,kWh per hour \\
-Per-horizon WAPE, range over 1--24\,h & 0.218 to 0.987 \\
+WAPE & 0.3217 \\
+MAE & 9.23\,kWh per hour \\
+RMSE & 12.25\,kWh per hour \\
+$R^2$ & 0.727 \\
+sMAPE & 0.549 \\
+Gain over the daily persistence baseline & 10.7\,\% \\
+Gain over the weekly persistence baseline & 17.3\,\% \\
+Per-horizon WAPE, range over 1--24\,h & 0.218 to 1.070 \\
+90\,\% interval, measured coverage & \textbf{86.3\,\%} \\
+90\,\% interval, mean width & 33.2\,kWh per hour \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The forest clears the bar the task sets for a baseline model: it reduces WAPE by 11.3\,\% against
-the daily persistence baseline and by 17.8\,\% against the weekly one, on data it never saw. Interval
-coverage of 90.7\,\% against a nominal 90\,\% indicates that the residual-based bands are not
-overconfident.
+The point forecast does its job: 0.3217 against 0.3602 for persistence, a 10.7\,\% reduction on data
+the model never saw, with $R^2$ of 0.727.
 
-The per-horizon range is wide, 0.218 to 0.987, and it is worth stating plainly: the error is not
-uniform over the 24 hours. It is smallest at the horizons whose target hours fall in the busy middle of
-the day, where the calendar features carry most information, and largest at the low-demand hours where
-the absolute error is small but the relative error is not. This is the same pattern the Phase-1 report
-documents for gradient boosting and it is a property of the target series, not of the forest.
+The interval does not. Measured coverage is 86.3\,\% against a nominal 90\,\%, so the band is too
+narrow by about four points, and a dispatch constraint that trusts the upper bound would be
+violated more often than the nominal rate suggests. The likely cause is the construction: one
+$\sigma_h$ per horizon, taken from residuals that are heavier-tailed for a linear model than for a
+tree ensemble, and applied symmetrically. The tree models in the same run cover 90.7\,\% (random
+forest) and 91.0\,\% (gradient boosting) with the same construction, which points at the residual
+distribution rather than at the interval formula.
 
-\section{Position among the learned models}
+This is a result the deliverable has to carry rather than hide. If the baseline's interval is used
+downstream, it needs recalibration: either quantile-based bands per horizon, or a wider multiplier
+chosen so that measured coverage matches the nominal level on the backtest.
 
-Two comparisons matter for how this result should be used.
+\section{Where the accuracy comes from}
 
-First, the forest is 9.5\,\% worse than gradient boosting (0.3197 against 0.2920). Gradient boosting
-remains the model behind the contract output; the forest is the baseline that any future model has to
-beat.
+Comparing the three rungs on the same 600 hours separates the two sources of gain:
 
-Second, the forest is only 0.6\,\% better than ridge regression (0.3197 against 0.3217, from the
-Phase-1 table). On this target the trees buy almost nothing over a linear model. The plausible reading
-is that the calendar encodings already carry the interaction between hour and weekday, leaving the
-forest little structure to add; the gradient-boosted model gains its margin through the horizon
-interaction and the lag structure rather than through tree depth. Recording the near-tie is more
-useful than reporting only the ranking, because a reader who intends to replace the model should know
-that a linear model is a serious competitor on this series.
+\begin{itemize}
+  \item persistence to linear: 0.3602 to 0.3217, a 10.7\,\% reduction, obtained from calendar values
+        and origin-anchored lags alone;
+  \item linear to gradient boosting: 0.3217 to 0.2920, a further 9.2\,\% reduction, which is what the
+        nonlinear model class adds on top of the same features.
+\end{itemize}
 
-The numbers in Tables~\ref{tab:results} and \ref{tab:detail} reproduce the random-forest row of the
-Phase-1 table (0.3197, 9.17, 12.53, 0.714) exactly, which also confirms that the separate December
-run and the published run share a protocol.
+The decomposition is more informative than a single ``model beats baseline'' figure: most of the
+achievable accuracy is available to a linear model, and the nonlinearity in the production model is
+worth about half as much again. It also explains why the random forest lands within 0.6\,\% of ridge:
+at this feature set the interaction between hour and weekday is already encoded by the sine and cosine
+terms, leaving the forest little structure to add.
 
 \section{Handover and reproduction}
 
-The run writes its own outputs under \code{data/december/} rather than overwriting the shared
-\code{data/processed/} files that the Phase-1 report depends on. A seven-day slice of the forecast is
-committed at \code{examples/sp1-demand-forecast-sample.csv} with a short note beside it, so the
-downstream sub-projects can read the format before running anything.
-
 \begin{verbatim}
+python subprojects/sp1-data-forecasting/scripts/train_baseline_model.py
+# ridge + the two persistence baselines, written to data/december/
+
 python subprojects/sp1-data-forecasting/scripts/train_baseline_model.py \
-    --dataset us-boulder-ev --forecast-days 30 --train-window-days 180
+    --models naive_daily,naive_weekly,random_forest
+# the reference row, for comparison
 \end{verbatim}
 
-The command takes about nine minutes on the development machine, most of it spent refitting 25 times.
+The ridge run takes about fifteen seconds; the random-forest reference run takes about nine minutes,
+almost all of it spent refitting 25 times. Outputs are written under \code{data/december/} and never
+overwrite the shared \code{data/processed/} files that the Phase-1 report depends on.
+
+A seven-day slice of the ridge forecast is committed at
+\code{examples/sp1-demand-forecast-sample.csv}, with a note beside it, so the downstream sub-projects
+can read the format without running anything.
 
 \section{Limitations}
 
-The hyperparameters are those the pipeline already uses; no tuning was performed for this note,
-because tuning the baseline before the comparison would make the baseline and the candidate models
-unequal. The evaluation covers one site and one 30-day window ending in December 2023. The forest was
-not re-run on the validation city or on the ACN sites in this deliverable; the Phase-1 transfer study
-already reports those results for the other models, and repeating them here would not change the
-conclusion about the baseline.
+A linear baseline cannot express threshold behaviour, so the residual pattern at low demand is
+inherited rather than modelled; the per-horizon range, 0.218 to 1.070, includes horizons where the
+model is worse than predicting nothing. The interval shortfall of 3.7 points is documented but not yet
+fixed, and fixing it is the first item if the baseline is to be used as an uncertainty source rather
+than as a floor. Finally, the evaluation covers one site and one 30-day window ending in December
+2023; the Phase-1 transfer study covers the other sites for the tree models, and repeating it for the
+baseline is not part of this deliverable.
 
 \end{document}

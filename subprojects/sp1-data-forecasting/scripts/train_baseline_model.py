@@ -41,9 +41,11 @@ from sp1.pipeline import run_pipeline
 
 DATASETS_YAML = "subprojects/sp1-data-forecasting/config/datasets.yaml"
 
-# the December model, as named in the task sheet; the two baselines are kept in the run so the
-# comparison is made inside one backtest rather than against remembered numbers
-MODELS = ["naive_daily", "naive_weekly", "random_forest"]
+# Ridge regression is the December baseline: it uses the same feature set as every other model,
+# has no random component and one hyper-parameter, and is within 0.6 % of the random forest on the
+# same protocol. The persistence baselines stay in the run so the comparison happens inside one
+# backtest. Pass --models to score a different set.
+DEFAULT_MODELS = ["naive_daily", "naive_weekly", "ridge"]
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -53,6 +55,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--train-window-days", type=int, default=180)
     parser.add_argument("--horizon", type=int, default=24)
     parser.add_argument("--out", default="data/december", help="output directory, repo-relative")
+    parser.add_argument(
+        "--models",
+        default=",".join(DEFAULT_MODELS),
+        help=f"comma-separated models to score (default: {','.join(DEFAULT_MODELS)})",
+    )
     return parser.parse_args(argv)
 
 
@@ -85,7 +92,7 @@ def main(argv: list[str] | None = None) -> int:
         sessions=table,
         source_label=f"{spec.description or spec.key} — {spec.url or ''}".strip(" —"),
         provenance={"licence": spec.licence, "url": spec.url, "raw_file": spec.path.name},
-        model_names=MODELS,
+        model_names=[m.strip() for m in args.models.split(",") if m.strip()],
         horizon=args.horizon,
         forecast_days=args.forecast_days,
         local_tz=spec.timezone,
@@ -94,29 +101,31 @@ def main(argv: list[str] | None = None) -> int:
 
     metrics_path = out_dir / "interim" / "sp1-model-metrics-v1.json"
     metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
-    rf = metrics["per_model"]["random_forest"]
+    chosen = metrics["chosen_model"]
+    best = metrics["per_model"][chosen]
     summary = {
-        "task": "December — baseline forecasting model (Random Forest)",
+        "task": "December — baseline forecasting model",
         "dataset": args.dataset,
         "protocol": {
             "horizon_hours": args.horizon,
             "forecast_days": args.forecast_days,
             "train_window_days": args.train_window_days,
-            "origins": rf["n_origins"],
-            "intervals": rf["n_intervals"],
+            "origins": best["n_origins"],
+            "intervals": best["n_intervals"],
             "scheme": "rolling origin, retrained at every origin, targets strictly out of sample",
         },
-        "random_forest": {
-            key: rf[key] for key in ("wape", "mae_kwh", "rmse_kwh", "r2", "smape")
+        "chosen_model": chosen,
+        "metrics": {
+            key: best[key] for key in ("wape", "mae_kwh", "rmse_kwh", "r2", "smape")
         },
         "baselines": {
             name: metrics["per_model"][name]["wape"] for name in ("naive_daily", "naive_weekly")
         },
         "relative_gain_vs_naive_daily": round(
-            1 - rf["wape"] / metrics["per_model"]["naive_daily"]["wape"], 4
+            1 - best["wape"] / metrics["per_model"]["naive_daily"]["wape"], 4
         ),
         "per_horizon_wape": {
-            str(row["horizon"]): round(row["wape"], 4) for row in rf["per_horizon"]
+            str(row["horizon"]): round(row["wape"], 4) for row in best["per_horizon"]
         },
         "outputs": {key: str(path) for key, path in result.outputs.items()},
     }

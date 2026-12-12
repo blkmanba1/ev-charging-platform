@@ -1,7 +1,7 @@
 # Sample forecast file (shared with the team)
 
 `sp1-demand-forecast-sample.csv` is a **seven-day slice** of an SP1 forecast: 168 hourly rows,
-2023-11-06 08:00Z to 2023-11-13 07:00Z, produced by the December baseline model (random forest) on
+2023-11-06 08:00Z to 2023-11-13 07:00Z, produced by the December baseline model (ridge regression) on
 the Boulder dataset.
 
 It exists because the December milestone in the supervisor's plan is "each of you shares a sample
