@@ -118,6 +118,7 @@ Recommended stacks (from the supervisor):
 | [`docs/handoff.md`](docs/handoff.md) | **Current project state — start here if you are new to the repo** |
 | [`docs/phase1-report/`](docs/phase1-report/) | SP1 Phase-1 report (PDF + LaTeX source) |
 | [`docs/acn-data.md`](docs/acn-data.md) | ACN-Data: what it contains, how to register, two traps, and why the contract uses the municipal pair |
+| [`docs/december-baseline-model/`](docs/december-baseline-model/) | December deliverable: the random-forest baseline model, its metrics and its position among the other models |
 | [`docs/eda-patterns/`](docs/eda-patterns/) | November deliverable: exploratory analysis of charging patterns and user behaviour (6 pages) |
 | [`docs/preliminary-report/`](docs/preliminary-report/) | Project Specification and Preliminary Report (8 pages) with the editable Gantt workbook |
 | [`docs/literature-review/`](docs/literature-review/) | Literature review, 21 DOI-verified references (PDF + BibTeX) |
