@@ -84,3 +84,20 @@ desktop.ini
 ~$*.docx
 ~$*.xlsx
 ~$*.pptx
+
+# --- LaTeX build artefacts (commit .tex and .pdf, not these) ---
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl
+*.blg
+
+# --- December deliverable ---------------------------------------------------
+# Outputs of scripts/train_baseline_model.py are regenerable, so they stay out.
+data/december/*
+# The one CSV that is committed on purpose: the sample handed to the other sub-projects.
+!examples/*.csv
